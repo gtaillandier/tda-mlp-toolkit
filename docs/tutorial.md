@@ -25,3 +25,14 @@ python plot_selection_comparison.py your_traj.xyz --n-select 20 --features-cache
 ```
 
 The figure is styled for journals (3.5 in single column, 8 pt sans-serif, colour-blind-safe Okabe-Ito colours, vector output for `.pdf`/`.svg`, 600 dpi for raster). It shows the full dataset (grey) in the first two PCA components of the TDA features, with FPS picks (vermillion dots) and K-means picks (blue open squares) overlaid. Use `--figure-width double` for a 7 in figure and `--show-fps-start` to mark the FPS start structure. Add `--cluster-colors` to colour structures by K-means cluster (with `--kmeans-indices`, each structure takes the colour of its nearest K-means pick). To plot existing runs instead of re-selecting, pass `--fps-indices run1/selected_indices.txt --kmeans-indices run_km/selected_indices.txt`.
+
+6. Recover coreset indices from selected `.xyz` files and compare their representativeness (Panel B):
+
+```bash
+python analysis/coreset_representativeness.py \
+    --original training.extxyz --features feats.npy \
+    --kmeans kmeans_run/selected_structures.xyz --fps fps_run/selected_structures.xyz \
+    --expected-size 12000 --fig-format pdf
+```
+
+Structures are matched exactly (ordered atomic numbers, positions, cell, PBC within `--atol`, default 1e-6 Å); identical duplicates are reported as ambiguous. Nearest-selected distances are computed in the unscaled feature matrix. Outputs go to `analysis/coreset_representativeness/` (indices `.npy`/`.csv`, `matching_report.txt`, `representativeness_summary.csv`, per-configuration distances, ECDF and summary-table figures). The script stops before the distance analysis if any structure is unmatched or the feature rows do not match the dataset.
