@@ -113,8 +113,8 @@ def build_parser():
     p.add_argument("--fps-indices", required=True, type=Path)
     p.add_argument("--output-dir", type=Path, required=True)
     p.add_argument("--seed", type=int, default=42)
-    p.add_argument("--perplexities", nargs="+", type=int, default=[30, 50, 100])
-    p.add_argument("--n-neighbors", nargs="+", type=int, default=[15, 30, 50])
+    p.add_argument("--perplexities", nargs="*", type=int, default=[30, 50, 100], help="empty = skip t-SNE")
+    p.add_argument("--n-neighbors", nargs="*", type=int, default=[15, 30, 50], help="empty = skip UMAP")
     p.add_argument("--min-dists", nargs="+", type=float, default=[0.1, 0.3])
     p.add_argument("--save-embeddings", action="store_true",
                    help="Cache each computed embedding next to the figures (embedding caches embed_*.npy)")
