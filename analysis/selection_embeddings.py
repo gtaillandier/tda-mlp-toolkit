@@ -78,6 +78,22 @@ def embed(features, method, **params):
     raise ValueError(method)
 
 
+def draw_exclusive(ax, coords, cat, grey_background):
+    """cat==1 K-means-only (blue circles), cat==2 FPS-only (orange circles); same marker for both."""
+    if grey_background:
+        ax.scatter(coords[:, 0], coords[:, 1], s=1.5, c=C_LIGHT, linewidths=0,
+                   zorder=1, rasterized=True, label=f"all ($n$ = {len(coords)})")
+    ax.scatter(coords[cat == 1, 0], coords[cat == 1, 1], s=4, marker="o", c=OKABE_ITO_BLUE,
+               linewidths=0, alpha=0.6, zorder=2,
+               label=f"K-means only ($n$ = {(cat == 1).sum()})")
+    ax.scatter(coords[cat == 2, 0], coords[cat == 2, 1], s=4, marker="o", c=OKABE_ITO_VERMILLION,
+               linewidths=0, alpha=0.6, zorder=3,
+               label=f"FPS only ($n$ = {(cat == 2).sum()})")
+    ax.set_aspect("equal")
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), fontsize=6, ncol=3,
+              handletextpad=0.3, columnspacing=0.8, frameon=False)
+
+
 def axis_labels(ax, method, meta):
     if method == "pca":
         r = meta["explained_variance_ratio"]
@@ -202,6 +218,21 @@ def main(argv=None) -> int:
             fig.savefig(out / f"selection_embeddings_comparison.{ext}", bbox_inches="tight",
                         pad_inches=0.02, dpi=600 if ext == "png" else None)
         plt.close(fig)
+
+        # exclusive selections: same PCA transform, same limits as the full PCA figure
+        pca_coords, pca_meta = next((c, m) for k, _, c, m in embeds if k == "pca")
+        xlim = (pca_coords[:, 0].min(), pca_coords[:, 0].max())
+        ylim = (pca_coords[:, 1].min(), pca_coords[:, 1].max())
+        for suffix, grey in (("selection_exclusive_only", False), ("selection_exclusive_overlay", True)):
+            fig, ax = plt.subplots(figsize=(3.5, 3.0))
+            draw_exclusive(ax, pca_coords, cat, grey)
+            ax.set_xlim(xlim)
+            ax.set_ylim(ylim)
+            axis_labels(ax, "pca", pca_meta)
+            for ext in ("pdf", "png"):
+                fig.savefig(out / f"{suffix}.{ext}", bbox_inches="tight", pad_inches=0.02,
+                            dpi=600 if ext == "png" else None)
+            plt.close(fig)
 
     (out / "embedding_params.json").write_text(json.dumps(meta_out, indent=1) + "\n", encoding="utf-8")
     print(f"Outputs written to {out}")
