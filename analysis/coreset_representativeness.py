@@ -19,6 +19,7 @@ Nothing in this script reruns TDA feature extraction, K-means or FPS (the option
 import argparse
 import csv
 import hashlib
+import json
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -238,7 +239,7 @@ def plot_summary(rows: list[dict], out: Path):
 def build_parser():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--original", required=True, type=Path, help="Original dataset (e.g. training.extxyz)")
-    p.add_argument("--features", required=True, type=Path, help="TDA feature matrix .npy used for the selection (rows = original frames)")
+    p.add_argument("--features", type=Path, help="TDA feature matrix .npy used for the selection (rows = original frames); written when --reconstruct is given")
     p.add_argument("--kmeans", required=True, type=Path, help="K-means selected structures (.xyz)")
     p.add_argument("--fps", required=True, type=Path, help="FPS selected structures (.xyz)")
     p.add_argument("--output-dir", type=Path, default=Path("analysis/coreset_representativeness"))
@@ -249,6 +250,17 @@ def build_parser():
     p.add_argument("--id-key", default=None, help="atoms.info key holding a structure identifier (auto-detected if omitted)")
     p.add_argument("--check-fps-order", type=int, default=200, help="Re-evaluate the first K FPS steps (0 disables)")
     p.add_argument("--fig-format", default="png", choices=["png", "pdf", "svg", "tiff"])
+    p.add_argument("--reconstruct", action="store_true",
+                   help="Rebuild the feature matrix from --original with the descriptor settings below (defaults = tda-selector CLI defaults) and save it to --features")
+    p.add_argument("--max-edge-length", type=float, default=6.0)
+    p.add_argument("--homology-dims", nargs="+", type=int, default=[0, 1])
+    p.add_argument("--bandwidth", type=float, default=0.5)
+    p.add_argument("--resolution", nargs=2, type=int, default=[20, 20], metavar=("W", "H"))
+    p.add_argument("--no-per-species", dest="per_species", action="store_false")
+    p.add_argument("--species", nargs="+", default=None)
+    p.add_argument("--max-atoms-per-species", type=int, default=None)
+    p.add_argument("--supercell", nargs=3, type=int, default=[1, 1, 1], metavar=("NA", "NB", "NC"))
+    p.add_argument("--n-jobs", type=int, default=-1)
     return p
 
 
@@ -262,17 +274,79 @@ def main(argv=None) -> int:
         print(line)
         report.append(line)
 
-    for f in (args.original, args.features, args.kmeans, args.fps):
+    if args.features is None:
+        print("Error: --features is required (or pass --reconstruct to rebuild it)", file=sys.stderr)
+        return 2
+    for f in (args.original, args.kmeans, args.fps):
         if not f.exists():
             print(f"Error: {f} not found", file=sys.stderr)
             return 2
+    if not args.reconstruct and not args.features.exists():
+        print(f"Error: {args.features} not found", file=sys.stderr)
+        return 2
 
     log("== Inputs ==")
     for name, f in (("original", args.original), ("features", args.features), ("kmeans", args.kmeans), ("fps", args.fps)):
-        log(f"{name:9s} {f.resolve()}  sha256={file_sha256(f)[:16]}")
+        sha = file_sha256(f)[:16] if f.exists() else "to be created"
+        log(f"{name:9s} {f.resolve()}  sha256={sha}")
 
     original = read_frames(args.original)
-    features = np.load(args.features)
+
+    descriptor_params = {
+        "implementation": "tda-selector persistence-image features: per-species RipsComplex (gudhi) -> PersistenceImage; each species/dim block L2-normalised, concatenated",
+        "max_edge_length": args.max_edge_length,
+        "homology_dims": list(args.homology_dims),
+        "max_dim_computed": max(args.homology_dims) + 1,
+        "bandwidth": args.bandwidth,
+        "resolution": list(args.resolution),
+        "per_species": args.per_species,
+        "species_filter": args.species,
+        "max_atoms_per_species": args.max_atoms_per_species,
+        "supercell": list(args.supercell),
+        "post_scaling": "none (features used raw by FPS and K-means)",
+        "pi_ranges": "fitted by gudhi PersistenceImage.fit on the diagrams of this dataset",
+    }
+
+    if args.reconstruct:
+        from tda_selector.features import compute_all_diagrams, diagrams_to_features
+
+        if args.max_atoms_per_species is not None:
+            print("Error: refusing to reconstruct with --max-atoms-per-species: the original pipeline draws a "
+                  "random subsample per structure, so the matrix would not be deterministic", file=sys.stderr)
+            return 2
+        reconstruction_status = (
+            "RECONSTRUCTION: deterministic rebuild from --original using the stated parameters "
+            "(see descriptor_params.json). It equals the original matrix iff the same parameters and code path "
+            "produced it (no random subsampling; PI ranges fitted on the full dataset). "
+            "The FPS-order check is the consistency test against the original selections."
+        )
+        log("== Reconstructing feature matrix ==")
+        log(json.dumps(descriptor_params, indent=1))
+        diagrams = compute_all_diagrams(
+            original,
+            max_edge_length=args.max_edge_length,
+            max_dim=max(args.homology_dims) + 1,
+            per_species=args.per_species,
+            max_atoms_per_species=None,
+            species_filter=args.species,
+            supercell=tuple(args.supercell),
+            n_jobs=args.n_jobs,
+        )
+        features = diagrams_to_features(
+            diagrams,
+            homology_dims=tuple(args.homology_dims),
+            bandwidth=args.bandwidth,
+            resolution=tuple(args.resolution),
+        )
+        np.save(args.features, features)
+    else:
+        reconstruction_status = "Feature matrix supplied via --features (no reconstruction)."
+        features = np.load(args.features)
+
+    (out / "descriptor_params.json").write_text(json.dumps(descriptor_params, indent=1) + "\n", encoding="utf-8")
+    log("")
+    log(reconstruction_status)
+
     subsets = {"K-means": read_frames(args.kmeans), "FPS": read_frames(args.fps)}
     n = len(original)
 

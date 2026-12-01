@@ -36,3 +36,12 @@ python analysis/coreset_representativeness.py \
 ```
 
 Structures are matched exactly (ordered atomic numbers, positions, cell, PBC within `--atol`, default 1e-6 Å); identical duplicates are reported as ambiguous. Nearest-selected distances are computed in the unscaled feature matrix. Outputs go to `analysis/coreset_representativeness/` (indices `.npy`/`.csv`, `matching_report.txt`, `representativeness_summary.csv`, per-configuration distances, ECDF and summary-table figures). The script stops before the distance analysis if any structure is unmatched or the feature rows do not match the dataset.
+
+If the original feature matrix was lost, reconstruct it with the same descriptor settings (defaults shown = CLI defaults) by adding:
+
+```bash
+    --features tda_features_reconstructed.npy --reconstruct \
+    --max-edge-length 6.0 --resolution 20 20 --bandwidth 0.5
+```
+
+Pass `--max-edge-length` etc. to match the original run (check `summary.txt`/log of the selection, or the `tda_perT_sc…_mel…_bw…_res…` output-dir name). Without `--max-atoms-per-species`, reconstruction is deterministic. The report labels the matrix "deterministic reconstruction"; the FPS-order check is the consistency test against the original selections.
