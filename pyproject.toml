@@ -17,7 +17,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-plot = ["matplotlib", "scikit-learn"]
+plot = ["matplotlib", "scikit-learn", "umap-learn"]
 test = ["pytest"]
 
 [project.scripts]

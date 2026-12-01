@@ -45,3 +45,15 @@ If the original feature matrix was lost, reconstruct it with the same descriptor
 ```
 
 Pass `--max-edge-length` etc. to match the original run (check `summary.txt`/log of the selection, or the `tda_perT_sc…_mel…_bw…_res…` output-dir name). Without `--max-atoms-per-species`, reconstruction is deterministic. The report labels the matrix "deterministic reconstruction"; the FPS-order check is the consistency test against the original selections.
+
+7. Compare dimensionality-reduction views of the selections (PCA / t-SNE / UMAP; visualisation only — selection happened in the full TDA space):
+
+```bash
+python analysis/selection_embeddings.py \
+    --features tda_features_reconstructed.npy \
+    --kmeans-indices coreset_representativeness/kmeans_12k_indices.npy \
+    --fps-indices coreset_representativeness/fps_12k_indices.npy \
+    --output-dir embeddings
+```
+
+Splits picks into K-means-only / FPS-only / common (purple). Writes per-embedding `selection_{pca,tsne_perp*,umap_nn*_md*}.{pdf,png}` plus `selection_embeddings_comparison.{pdf,png}` and `embedding_params.json`. Needs `pip install umap-learn` for UMAP; without it UMAP is skipped.
