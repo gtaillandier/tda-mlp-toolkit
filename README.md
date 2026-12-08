@@ -2,6 +2,12 @@
 
 Small Python toolkit to select diverse structures from atomistic trajectories for MLIP data reduction.
 
+## Workflow
+
+![Workflow from AIMD geometries through TDA fingerprints and geometry-only coreset selection to DFT-labelled MLIP training and MD validation](docs/images/tda-mlp-toolkit-workflow.png)
+
+TDA fingerprints and coreset selection use atomic structures only. Reference DFT labels are associated with the selected configurations afterward for MLIP training. The trained potential is then assessed with molecular dynamics.
+
 ## Quick run
 
 ```bash

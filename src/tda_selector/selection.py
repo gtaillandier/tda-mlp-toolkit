@@ -10,7 +10,7 @@ def _start_index(features: np.ndarray, mode: str) -> int:
         return int(np.argmin(np.linalg.norm(features - centroid, axis=1)))
     if mode == "random":
         return int(np.random.randint(len(features)))
-    return int(mode)
+    return range(len(features))[int(mode)]
 
 
 def farthest_point_sampling(
@@ -97,4 +97,5 @@ def kmeans_selection(
         "inertia": float(km.inertia_),
         "mean_dist_to_centroid": float(np.mean(np.linalg.norm(features[selected] - centers[labels[selected]], axis=1))),
         "empty_clusters": empty,
+        "labels": labels,
     }
